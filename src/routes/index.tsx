@@ -6,7 +6,6 @@ import { toast } from "sonner";
 
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
-import { N8N_API_KEY, N8N_WEBHOOK_URL } from "@/config";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -150,17 +149,10 @@ function ChatPage() {
       setPending((prev) => [...prev, { pendingId: crypto.randomUUID(), content: text }]);
       setWaitingReply(true);
       try {
-        const res = await fetch(N8N_WEBHOOK_URL, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "x-api-key": N8N_API_KEY,
-          },
-          body: JSON.stringify({ web_user_id: session.user.id, message: text }),
+        const { error } = await supabase.functions.invoke("agent", {
+          body: { message: text },
         });
-        if (!res.ok) {
-          throw new Error(`Agent request failed (${res.status})`);
-        }
+        if (error) throw new Error(error.message || "Agent request failed");
       } catch (err) {
         setWaitingReply(false);
         setPending((prev) => prev.filter((p) => p.content !== text));
