@@ -5,7 +5,7 @@ A personal assistant you talk to in plain language. It manages todos, sets remin
 > "Schedule a meeting with Ahmed tomorrow at 3 PM"
 > → creates the Google Calendar event, adds a Meet link, emails Ahmed the invitation, and replies with the time and link.
 
-**Live app:** _add the Lovable published link here_
+**Live app:** https://kindly-ai-start.lovable.app/
 
 ---
 
