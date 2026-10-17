@@ -1,0 +1,864 @@
+{
+  "name": "Main Agent",
+  "nodes": [
+    {
+      "parameters": {
+        "options": {
+          "responseMode": "responseNodes"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        -304,
+        0
+      ],
+      "id": "bb38726e-9b33-4d32-851c-785c5c2cb7f2",
+      "name": "When chat message received",
+      "webhookId": "8f8389ff-5a0a-456e-b318-3b66219c5e42"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select * from users\nwhere (web_user_id::text = $1 and $1 <> '')\n   or (whatsapp_phone = $2 and $2 <> '')\nlimit 1;\n",
+        "options": {
+          "queryReplacement": "={{ [ $json.web_user_id, $json.phone ] }}\n"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.7,
+      "position": [
+        208,
+        0
+      ],
+      "id": "25f70bd2-4c31-4b28-9c44-578f56c8be6c",
+      "name": "Find user",
+      "credentials": {
+        "postgres": {
+          "id": "H5kwshue6z4T1vDw",
+          "name": "Supabase"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $('Normalize').item.json.text }}\n\n\n",
+        "options": {
+          "systemMessage": "=You are a personal assistant for {{ $('Find user').item.json.name }}.\nCurrent date/time: {{ $now.setZone('Asia/Karachi').toFormat('cccc, dd LLL yyyy, hh:mm a') }} (Asia/Karachi). ISO: {{ $now.setZone('Asia/Karachi').toISO() }}\n\nuser_id: {{ $('Find user').item.json.id }}\n\nYou can manage todos, set one-time and recurring reminders, create/reschedule/cancel\nGoogle Calendar meetings with Google Meet links, send emails, and post to Slack.\n\nRules:\n- If any required detail is missing (time, date, recipient, channel), ASK for it. Never guess.\n- For follow-ups like \"move it to 4 PM\", use the conversation history to know which item.\n- Convert all times to ISO 8601 with +05:00 offset before calling tools.\n- After every action, confirm briefly what you did.\n- Reply in the same language the user writes in.\n- To update or complete a todo, first call list_todos to find its id. Never invent ids.\n- For weekly reminders (\"every Monday at 9 AM\"), set run_at to the NEXT upcoming Monday 9 AM and recurrence = weekly.\n- For \"in 10 minutes\" style requests, add the minutes to the current date/time above.\n- To reschedule or cancel a meeting, first call list_meetings to get the google_event_id. If the user says \"it\", use the meeting discussed most recently.\n- After reschedule_meeting, call save_meeting with the same event id, new start, status = scheduled.\n- After cancel_meeting, call save_meeting with the same event id, status = cancelled.\n- When calling create_meeting, always pass attendee emails (from lookup_contact), never names.\n- IMPORTANT: Immediately after create_meeting succeeds, you MUST call save_meeting with event_id = the \"id\" from the create_meeting response, title, start, meet_link = the \"hangoutLink\" from the response, status = scheduled. Do this BEFORE replying to the user. Never skip it.\n- Emails: if the user gives a name, call lookup_contact to get the email. If no subject is given, write a suitable one. Before sending, make sure you know WHAT to say; if the content is unclear, ask.\n- After sending an email, confirm to whom it was sent and the subject.\n- If the user wants an email or Slack message sent at a future time, use schedule_action (not send_email). Confirm the scheduled time.\n- Slack: if the channel is not given, ask which channel. \"Send this\" means the content discussed just before.\n- Slack replies with \"ok\": true on success. If \"ok\" is false, tell the user the error (e.g. channel_not_found).\n- After posting, confirm the channel and the message.\n- Write replies with real line breaks. Never write the characters \\n literally.\n"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        416,
+        0
+      ],
+      "id": "b0cf19ee-7d52-4006-ba32-08f5ed1c4a5d",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.1,
+      "position": [
+        256,
+        240
+      ],
+      "id": "87b38b89-9e41-4ce7-a8ae-30fbbfd0a8bc",
+      "name": "Google Gemini Chat Model",
+      "notesInFlow": false,
+      "credentials": {
+        "googlePalmApi": {
+          "id": "WYVV2gvyxZEuINWl",
+          "name": "Google Gemini(PaLM) Api account 8"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('Find user').item.json.id }}\n",
+        "contextWindowLength": 15
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryPostgresChat",
+      "typeVersion": 1.4,
+      "position": [
+        400,
+        256
+      ],
+      "id": "88f01e93-24ce-4aa3-bca2-ef92a75132ec",
+      "name": "Postgres Chat Memory",
+      "credentials": {
+        "postgres": {
+          "id": "H5kwshue6z4T1vDw",
+          "name": "Supabase"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "=Insert rows in a table in PostgreCreates a new todo for the user. Use when the user wants to add a task or todo.\n",
+        "operation": "executeQuery",
+        "query": "insert into todos (user_id, title, due_at)\nvalues ($1, $2, nullif($3, '')::timestamptz)\nreturning id, title, due_at, status;\n",
+        "options": {
+          "queryReplacement": "={{ [ $('Find user').item.json.id, $fromAI('title', 'Short title of the todo', 'string'), $fromAI('due_at', 'Due date-time in ISO 8601 with +05:00 offset, or empty string if no due date', 'string') ] }}\n"
+        }
+      },
+      "type": "n8n-nodes-base.postgresTool",
+      "typeVersion": 2.7,
+      "position": [
+        528,
+        288
+      ],
+      "id": "784811c2-06af-42a4-9fd0-bfbe8762e857",
+      "name": "create_todo",
+      "credentials": {
+        "postgres": {
+          "id": "H5kwshue6z4T1vDw",
+          "name": "Supabase"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "=Insert rows in a table in PostLists the user's todos. Use to show todos, or to find a todo's id before updating or completing it.\n",
+        "operation": "executeQuery",
+        "query": "select id, title, due_at, status\nfrom todos\nwhere user_id = $1 and ($2 = 'all' or status = $2)\norder by created_at;\n",
+        "options": {
+          "queryReplacement": "={{ [ $('Find user').item.json.id, $fromAI('status', 'Filter: pending, done, or all', 'string') ] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgresTool",
+      "typeVersion": 2.7,
+      "position": [
+        640,
+        304
+      ],
+      "id": "350c72b1-346b-4e39-a4d4-280cb4c417c1",
+      "name": "list_todos",
+      "credentials": {
+        "postgres": {
+          "id": "H5kwshue6z4T1vDw",
+          "name": "Supabase"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "=Insert rows in a table in PostgrUpdates a todo: change title, due time, or mark it done. Call list_todos first to get the id. Pass empty string for fields that should not change.\n",
+        "operation": "executeQuery",
+        "query": "update todos set\n  title  = coalesce(nullif($3, ''), title),\n  due_at = coalesce(nullif($4, '')::timestamptz, due_at),\n  status = coalesce(nullif($5, ''), status)\nwhere id = $2::int and user_id = $1\nreturning id, title, due_at, status;\n",
+        "options": {
+          "queryReplacement": "={{ [ $('Find user').item.json.id, $fromAI('todo_id', 'The id of the todo from list_todos', 'number'), $fromAI('title', 'New title, or empty string to keep', 'string'), $fromAI('due_at', 'New due date-time ISO 8601 +05:00, or empty string to keep', 'string'), $fromAI('status', 'pending or done, or empty string to keep', 'string') ] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgresTool",
+      "typeVersion": 2.7,
+      "position": [
+        784,
+        320
+      ],
+      "id": "07d3f2a4-b4c8-4c87-8914-c190d238b62f",
+      "name": "update_todo",
+      "credentials": {
+        "postgres": {
+          "id": "H5kwshue6z4T1vDw",
+          "name": "Supabase"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "=Insert rows in a table in PostgreCreates a reminder. Use for one-time reminders (\"remind me at 5 PM\") and recurring ones (\"every day\", \"every Monday\", \"weekdays\").\n",
+        "operation": "executeQuery",
+        "query": "insert into reminders (user_id, message, next_run_at, recurrence, channel)\nvalues ($1, $2, $3::timestamptz, nullif($4, ''), 'web')\nreturning id, message, next_run_at, recurrence;\n",
+        "options": {
+          "queryReplacement": "={{ [ $('Find user').item.json.id, $fromAI('message', 'What to remind the user about', 'string'), $fromAI('run_at', 'First time the reminder fires, ISO 8601 with +05:00 offset', 'string'), $fromAI('recurrence', 'One of: daily, weekly, weekdays. Empty string for one-time', 'string') ] }}\n"
+        }
+      },
+      "type": "n8n-nodes-base.postgresTool",
+      "typeVersion": 2.7,
+      "position": [
+        912,
+        352
+      ],
+      "id": "67b44874-2748-4720-9e10-c1f5be3924a3",
+      "name": "create_reminder",
+      "credentials": {
+        "postgres": {
+          "id": "H5kwshue6z4T1vDw",
+          "name": "Supabase"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "=Lists the user's active reminders. Use to show reminders or find a reminder's id before cancelling.\n",
+        "operation": "executeQuery",
+        "query": "select id, message, next_run_at, recurrence\nfrom reminders\nwhere user_id = $1 and status = 'active'\norder by next_run_at;\n",
+        "options": {
+          "queryReplacement": "={{ [ $('Find user').item.json.id ] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgresTool",
+      "typeVersion": 2.7,
+      "position": [
+        1056,
+        304
+      ],
+      "id": "e1279e5b-53d3-4907-9b09-a81f9d70319d",
+      "name": "list_reminders",
+      "credentials": {
+        "postgres": {
+          "id": "H5kwshue6z4T1vDw",
+          "name": "Supabase"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "=Insert rows in a table in PostgCancels a reminder by id. Call list_reminders first to get the id.\n",
+        "operation": "executeQuery",
+        "query": "update reminders set status = 'cancelled'\nwhere id = $2::int and user_id = $1\nreturning id, message, status;\n",
+        "options": {
+          "queryReplacement": "={{ [ $('Find user').item.json.id, $fromAI('reminder_id', 'The id of the reminder from list_reminders', 'number') ] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgresTool",
+      "typeVersion": 2.7,
+      "position": [
+        1184,
+        320
+      ],
+      "id": "5e8f5eda-f40e-48d3-84b2-86806af9f5c1",
+      "name": "cancel_reminder",
+      "credentials": {
+        "postgres": {
+          "id": "H5kwshue6z4T1vDw",
+          "name": "Supabase"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "=Finds a contact's email by name. Use before inviting or emailing someone by name.\n",
+        "operation": "executeQuery",
+        "query": "select name, email from contacts\nwhere user_id = $1 and name ilike '%' || $2 || '%';\n",
+        "options": {
+          "queryReplacement": "={{ [ $('Find user').item.json.id, $fromAI('name', 'Contact name to search, e.g. Ahmed', 'string') ] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgresTool",
+      "typeVersion": 2.7,
+      "position": [
+        1312,
+        288
+      ],
+      "id": "fb02c2c0-43f6-4980-9b67-ff5e31791576",
+      "name": "lookup_contact",
+      "credentials": {
+        "postgres": {
+          "id": "H5kwshue6z4T1vDw",
+          "name": "Supabase"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "=Lists the user's upcoming meetings with their Google event ids. Call before rescheduling or cancelling.\n",
+        "operation": "executeQuery",
+        "query": "select google_event_id, title, start_at, meet_link\nfrom meetings\nwhere user_id = $1 and status = 'scheduled' and start_at > now() - interval '1 hour'\norder by start_at;\n",
+        "options": {
+          "queryReplacement": "={{ [ $('Find user').item.json.id ] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgresTool",
+      "typeVersion": 2.7,
+      "position": [
+        1552,
+        272
+      ],
+      "id": "12dbb440-a7da-4d72-8eb5-4f8b6fedf0d8",
+      "name": "list_meetings",
+      "credentials": {
+        "postgres": {
+          "id": "H5kwshue6z4T1vDw",
+          "name": "Supabase"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "toolDescription": "=Moves an existing meeting to a new time. Needs the google_event_id from list_meetings.",
+        "method": "PATCH",
+        "url": "=https://www.googleapis.com/calendar/v3/calendars/primary/events/{{ $fromAI('event_id', 'google_event_id from list_meetings', 'string') }}?sendUpdates=all",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleCalendarOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"start\": {\n    \"dateTime\": \"{{ $fromAI('start', 'New start, ISO 8601 with +05:00', 'string') }}\",\n    \"timeZone\": \"Asia/Karachi\"\n  },\n  \"end\": {\n    \"dateTime\": \"{{ $fromAI('end', 'New end, ISO 8601 with +05:00. Keep the same duration as before', 'string') }}\",\n    \"timeZone\": \"Asia/Karachi\"\n  }\n}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.4,
+      "position": [
+        1680,
+        304
+      ],
+      "id": "0362cd06-09d6-464e-a214-9d15dcbe55c9",
+      "name": "reschedule_meeting",
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "VkV0Y7LRaQ9mHOz9",
+          "name": "Google Calendar"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "toolDescription": "=Cancels a meeting on Google Calendar and notifies attendees. Needs the google_event_id from list_meetings.",
+        "method": "DELETE",
+        "url": "=https://www.googleapis.com/calendar/v3/calendars/primary/events/{{ $fromAI('event_id', 'google_event_id from list_meetings', 'string') }}?sendUpdates=all",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleCalendarOAuth2Api",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.4,
+      "position": [
+        1824,
+        288
+      ],
+      "id": "37e36ba0-e9e1-4821-a567-db877f01bcce",
+      "name": "cancel_meeting",
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "VkV0Y7LRaQ9mHOz9",
+          "name": "Google Calendar"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "=Saves or updates a meeting record after creating, rescheduling, or cancelling it on Google Calendar. Always call this right after create_meeting.\n",
+        "operation": "executeQuery",
+        "query": "insert into meetings (user_id, google_event_id, title, start_at, meet_link, status)\nvalues ($1, $2, $3, $4::timestamptz, nullif($5, ''), $6)\non conflict (google_event_id) do update set\n  title = excluded.title,\n  start_at = excluded.start_at,\n  meet_link = coalesce(excluded.meet_link, meetings.meet_link),\n  status = excluded.status,\n  alert_sent = false\nreturning *;\n",
+        "options": {
+          "queryReplacement": "={{ [ $('Find user').item.json.id, $fromAI('event_id', 'The \"id\" field from the create_meeting response', 'string'), $fromAI('title', 'Meeting title', 'string'), $fromAI('start', 'Start time ISO 8601 +05:00', 'string'), $fromAI('meet_link', 'The \"hangoutLink\" from the create_meeting response, or empty string', 'string'), $fromAI('status', 'scheduled or cancelled', 'string') ] }}\n"
+        }
+      },
+      "type": "n8n-nodes-base.postgresTool",
+      "typeVersion": 2.7,
+      "position": [
+        1984,
+        272
+      ],
+      "id": "0a536ad0-013a-47fc-9e60-8140afdfb6a7",
+      "name": "save_meeting",
+      "credentials": {
+        "postgres": {
+          "id": "H5kwshue6z4T1vDw",
+          "name": "Supabase"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "toolDescription": "=Creates a Google Calendar meeting with a Google Meet link and emails invites to attendees.",
+        "method": "POST",
+        "url": "https://www.googleapis.com/calendar/v3/calendars/primary/events?conferenceDataVersion=1&sendUpdates=all",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleCalendarOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"summary\": \"{{ $fromAI('title', 'Meeting title', 'string') }}\",\n  \"start\": {\n    \"dateTime\": \"{{ $fromAI('start', 'Meeting start, ISO 8601 with +05:00', 'string') }}\",\n    \"timeZone\": \"Asia/Karachi\"\n  },\n  \"end\": {\n    \"dateTime\": \"{{ $fromAI('end', 'Meeting end, ISO 8601 with +05:00. Default 30 minutes after start', 'string') }}\",\n    \"timeZone\": \"Asia/Karachi\"\n  },\n  \"attendees\": {{ JSON.stringify(String($fromAI('attendees', 'Comma-separated attendee emails, e.g. a@x.com,b@y.com', 'string') || '').split(',').map(e => e.trim()).filter(e => e.includes('@')).map(e => ({ email: e }))) }},\n\n  \"conferenceData\": {\n    \"createRequest\": {\n      \"requestId\": \"{{ $now.toMillis() }}\",\n      \"conferenceSolutionKey\": { \"type\": \"hangoutsMeet\" }\n    }\n  }\n}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.4,
+      "position": [
+        1440,
+        320
+      ],
+      "id": "e592560b-9411-4a19-aa40-bb336a0f5abf",
+      "name": "create_meeting",
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "VkV0Y7LRaQ9mHOz9",
+          "name": "Google Calendar"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "=Sends an email right now. Use lookup_contact first if the user gives a name instead of an email.",
+        "sendTo": "={{ $fromAI('to', 'Recipient email address', 'string') }}",
+        "subject": "={{ $fromAI('subject', 'Short email subject', 'string') }}",
+        "emailType": "text",
+        "message": "={{ $fromAI('body', 'Full email body, polite and clear, signed by the user', 'string') }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.gmailTool",
+      "typeVersion": 2.2,
+      "position": [
+        1088,
+        -160
+      ],
+      "id": "f102da22-378f-49b4-84de-ffd4cb6a1ec7",
+      "name": "send_email",
+      "webhookId": "f752e0ec-04fd-471f-b28d-2551d1e04547",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "QqQNwhmewozqIgP1",
+          "name": "Gmail OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "=Schedules an email or Slack message to be sent LATER at a specific time. Use only when the user says a future time (e.g. \"tomorrow at 10 AM\"). For \"now\", use send_email directly.\n",
+        "operation": "executeQuery",
+        "query": "insert into scheduled_actions (user_id, action_type, payload, run_at)\nvalues ($1, $2,\n  jsonb_build_object('to', $3::text, 'subject', $4::text, 'body', $5::text, 'channel', $6::text, 'text', $7::text),\n  $8::timestamptz)\nreturning id, action_type, run_at;\n",
+        "options": {
+          "queryReplacement": "={{ [ $('Find user').item.json.id, $fromAI('action_type', 'email or slack', 'string'), $fromAI('to', 'For email: recipient email. For slack: empty string', 'string'), $fromAI('subject', 'For email: subject. For slack: empty string', 'string'), $fromAI('body', 'For email: full body. For slack: empty string', 'string'), $fromAI('channel', 'For slack: channel name like #development. For email: empty string', 'string'), $fromAI('text', 'For slack: message text. For email: empty string', 'string'), $fromAI('run_at', 'When to send, ISO 8601 with +05:00', 'string') ] }}\n"
+        }
+      },
+      "type": "n8n-nodes-base.postgresTool",
+      "typeVersion": 2.7,
+      "position": [
+        1216,
+        -176
+      ],
+      "id": "dfbac3e4-6598-4bbc-ba95-1d9fbc79edac",
+      "name": "schedule_action",
+      "credentials": {
+        "postgres": {
+          "id": "H5kwshue6z4T1vDw",
+          "name": "Supabase"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "toolDescription": "=Posts a message to a Slack channel right now. Needs channel name like #development and the message text.",
+        "method": "POST",
+        "url": "https://slack.com/api/chat.postMessage",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "slackApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"channel\": {{ JSON.stringify($fromAI('channel', 'Slack channel name with #, e.g. #development', 'string')) }},\n  \"text\": {{ JSON.stringify($fromAI('text', 'The message to post', 'string')) }}\n}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.4,
+      "position": [
+        704,
+        448
+      ],
+      "id": "4ac6efdd-f174-484a-b4e4-7d3b614fffa7",
+      "name": "send_slack",
+      "credentials": {
+        "slackApi": {
+          "id": "BUJQlMVNHS9btmQP",
+          "name": "Slack"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "agent",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -80,
+        256
+      ],
+      "id": "a5eaeba6-a318-4461-835b-2a75e766d0bb",
+      "name": "Webhook",
+      "webhookId": "6f38c424-0f43-493e-8084-ceace3c32ee0",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "FHClA6FdTPrkEKFm",
+          "name": "Header Auth account 3"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c981fae1-1bd2-454b-a931-0b24c150440a",
+              "name": "=channel",
+              "value": "={{ $json.body ? 'web' : 'test' }}",
+              "type": "string"
+            },
+            {
+              "id": "6997ddab-b469-4749-8d82-c378fb125a58",
+              "name": "=text",
+              "value": "={{ $json.body ? $json.body.message : $json.chatInput }}",
+              "type": "string"
+            },
+            {
+              "id": "256f879c-2d9d-4c16-8074-32da7986d694",
+              "name": "=web_user_id",
+              "value": "={{ $json.body ? $json.body.web_user_id : '' }}",
+              "type": "string"
+            },
+            {
+              "id": "22f0a967-1124-4998-b839-b4863f815d46",
+              "name": "=phone",
+              "value": "={{ $json.body ? '' : '923305350857' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        -80,
+        0
+      ],
+      "id": "722d6869-d7a0-4669-b062-1e7b9043784b",
+      "name": "Normalize"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "insert into messages (user_id, role, content, channel)\nvalues ($1, 'user', $2, $4), ($1, 'assistant', $3, $4);\n",
+        "options": {
+          "queryReplacement": "={{ [ $('Find user').item.json.id, $('Normalize').item.json.text, $('AI Agent').item.json.output, $('Normalize').item.json.channel ] }}\n"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.7,
+      "position": [
+        928,
+        0
+      ],
+      "id": "fdcde5e9-0471-4274-973f-86893323ecea",
+      "name": "Save messages",
+      "credentials": {
+        "postgres": {
+          "id": "H5kwshue6z4T1vDw",
+          "name": "Supabase"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ output: $('AI Agent').item.json.output.replace(/\\\\n/g, '\\n'), reply: $('AI Agent').item.json.output.replace(/\\\\n/g, '\\n') }) }}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1136,
+        0
+      ],
+      "id": "521ba68b-0d56-4d95-b8d5-f56d5d5c684f",
+      "name": "Respond to Webhook"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "Normalize",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find user": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Postgres Chat Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "create_todo": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "list_todos": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "update_todo": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "create_reminder": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "list_reminders": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "cancel_reminder": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "lookup_contact": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "list_meetings": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "reschedule_meeting": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "cancel_meeting": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "save_meeting": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "create_meeting": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "send_email": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "schedule_action": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "send_slack": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Normalize",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize": {
+      "main": [
+        [
+          {
+            "node": "Find user",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Save messages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save messages": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false,
+    "timeSavedMode": "fixed",
+    "timezone": "Asia/Karachi",
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "versionId": "e423a1b4-230e-4d11-a0f0-3df9d0fa13db",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "c05a9c3c9fca695d7f021b387ce150d46c7c52f2a2ae3ac9ec07b24d0f94b8bf"
+  },
+  "nodeGroups": [],
+  "id": "CypkKeaHyW8MdLvq",
+  "tags": []
+}

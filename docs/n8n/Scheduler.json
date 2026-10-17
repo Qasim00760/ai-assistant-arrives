@@ -1,0 +1,298 @@
+{
+  "name": "Scheduler",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 1
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        -48,
+        80
+      ],
+      "id": "b1067287-9845-4349-8f97-68dd388c2d81",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "with fired as (\n  update reminders set\n    status = case when recurrence is null then 'sent' else 'active' end,\n    next_run_at = case recurrence\n      when 'daily'    then next_run_at + interval '1 day'\n      when 'weekly'   then next_run_at + interval '7 days'\n      when 'weekdays' then next_run_at + (case extract(isodow from next_run_at at time zone 'Asia/Karachi')\n                                            when 5 then 3 when 6 then 2 else 1 end) * interval '1 day'\n      else next_run_at end\n  where status = 'active' and next_run_at <= now()\n  returning id, user_id, message, channel\n)\ninsert into messages (user_id, role, content, channel)\nselect user_id, 'reminder', '⏰ Reminder: ' || message, channel from fired\nreturning *;\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.7,
+      "position": [
+        112,
+        -96
+      ],
+      "id": "b17ef904-ef4d-4f7a-9bd0-49014e173af1",
+      "name": "Fire due reminders",
+      "credentials": {
+        "postgres": {
+          "id": "H5kwshue6z4T1vDw",
+          "name": "Supabase"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "with due as (\n  update meetings set alert_sent = true\n  where status = 'scheduled' and alert_sent = false\n    and start_at between now() and now() + interval '15 minutes'\n  returning user_id, title, start_at, meet_link\n)\ninsert into messages (user_id, role, content, channel)\nselect user_id, 'reminder',\n  '📅 Meeting \"' || title || '\" starts at ' ||\n  to_char(start_at at time zone 'Asia/Karachi', 'HH12:MI AM') ||\n  coalesce(' — ' || meet_link, ''),\n  'web'\nfrom due\nreturning *;\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.7,
+      "position": [
+        256,
+        80
+      ],
+      "id": "2122c009-e265-4de9-8ca8-db84a7cbba68",
+      "name": "Meeting alerts",
+      "credentials": {
+        "postgres": {
+          "id": "H5kwshue6z4T1vDw",
+          "name": "Supabase"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "update scheduled_actions set status = 'done'\nwhere status = 'pending' and run_at <= now()\nreturning id, user_id, action_type,\n  payload->>'to' as \"to\", payload->>'subject' as subject, payload->>'body' as body,\n  payload->>'channel' as channel, payload->>'text' as text;\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.7,
+      "position": [
+        128,
+        256
+      ],
+      "id": "6f628ab9-11b0-4e27-8da8-fc2d7507f9b9",
+      "name": "Due actions",
+      "credentials": {
+        "postgres": {
+          "id": "H5kwshue6z4T1vDw",
+          "name": "Supabase"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 2,
+        "output": "={{ String($json.action_type).trim().toLowerCase() === 'email' ? 0 : 1 }}\n"
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.4,
+      "position": [
+        416,
+        256
+      ],
+      "id": "d2ec2a08-0c1f-4af4-8ec1-0eeca558ed88",
+      "name": "Switch"
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.to }}",
+        "subject": "= {{ $json.subject }}",
+        "emailType": "text",
+        "message": "={{ $json.body }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        592,
+        32
+      ],
+      "id": "b80fda7a-2a76-4a93-aec2-d747518d6167",
+      "name": "Send scheduled email",
+      "webhookId": "b73692fc-d8d8-4aeb-a89b-d4ad8c8bd876",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "QqQNwhmewozqIgP1",
+          "name": "Gmail OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "insert into messages (user_id, role, content, channel)\nvalues ($1, 'reminder', $2, 'web') returning *;\n",
+        "options": {
+          "queryReplacement": "={{ [ $('Due actions').item.json.user_id, '✅ Scheduled email sent to ' + $('Due actions').item.json.to + ': ' + $('Due actions').item.json.subject ] }}\n"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.7,
+      "position": [
+        848,
+        32
+      ],
+      "id": "894ee261-94e9-45e4-9b4b-38f7027ae85f",
+      "name": "Confirm email",
+      "credentials": {
+        "postgres": {
+          "id": "H5kwshue6z4T1vDw",
+          "name": "Supabase"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://slack.com/api/chat.postMessage",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "slackApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"channel\": {{ JSON.stringify($json.channel) }},\n  \"text\": {{ JSON.stringify($json.text) }}\n}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        624,
+        352
+      ],
+      "id": "5f7f6a82-415e-4d3b-a6ab-03d767baca39",
+      "name": "Send scheduled slack",
+      "credentials": {
+        "slackApi": {
+          "id": "BUJQlMVNHS9btmQP",
+          "name": "Slack"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "insert into messages (user_id, role, content, channel)\nvalues ($1, 'reminder', $2, 'web') returning *;\n",
+        "options": {
+          "queryReplacement": "={{ [ $('Due actions').item.json.user_id, '✅ Scheduled Slack message posted to ' + $('Due actions').item.json.channel ] }}\n"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.7,
+      "position": [
+        832,
+        352
+      ],
+      "id": "e7f2a4bf-68a2-42a6-9ea0-4629706527d2",
+      "name": "Confirm slack",
+      "credentials": {
+        "postgres": {
+          "id": "H5kwshue6z4T1vDw",
+          "name": "Supabase"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Fire due reminders",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Meeting alerts",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Due actions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Meeting alerts": {
+      "main": [
+        []
+      ]
+    },
+    "Due actions": {
+      "main": [
+        [
+          {
+            "node": "Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch": {
+      "main": [
+        [
+          {
+            "node": "Send scheduled email",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send scheduled slack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send scheduled email": {
+      "main": [
+        [
+          {
+            "node": "Confirm email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send scheduled slack": {
+      "main": [
+        [
+          {
+            "node": "Confirm slack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false,
+    "timeSavedMode": "fixed",
+    "timezone": "Asia/Karachi",
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "versionId": "401dd42e-6a50-43ad-935e-9e4a9987081e",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "c05a9c3c9fca695d7f021b387ce150d46c7c52f2a2ae3ac9ec07b24d0f94b8bf"
+  },
+  "nodeGroups": [],
+  "id": "Si70Wl6xi2zP8iMM",
+  "tags": []
+}
