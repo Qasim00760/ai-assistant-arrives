@@ -6,6 +6,8 @@ import { toast } from "sonner";
 
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
+import { useServerFn } from "@tanstack/react-start";
+import { sendToAgent } from "@/lib/agent.functions";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -48,6 +50,7 @@ function ChatPage() {
   const [waitingReply, setWaitingReply] = useState(false);
   const [input, setInput] = useState("");
   const bottomRef = useRef<HTMLDivElement>(null);
+  const sendToAgentFn = useServerFn(sendToAgent);
 
   // Auth guard
   useEffect(() => {
@@ -149,17 +152,14 @@ function ChatPage() {
       setPending((prev) => [...prev, { pendingId: crypto.randomUUID(), content: text }]);
       setWaitingReply(true);
       try {
-        const { error } = await supabase.functions.invoke("agent", {
-          body: { message: text },
-        });
-        if (error) throw new Error(error.message || "Agent request failed");
+        await sendToAgentFn({ data: { message: text } });
       } catch (err) {
         setWaitingReply(false);
         setPending((prev) => prev.filter((p) => p.content !== text));
         toast.error(err instanceof Error ? err.message : "Could not reach the assistant");
       }
     },
-    [input, session],
+    [input, session, sendToAgentFn],
   );
 
   async function signOut() {
