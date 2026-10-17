@@ -25,7 +25,7 @@ export const sendToAgent = createServerFn({ method: "POST" })
       throw new Error(`Agent request failed (${res.status})`);
     }
     try {
-      return { ok: true, response: text ? (JSON.parse(text) as unknown) : null };
+      return { ok: true, response: text ? (JSON.parse(text) as Record<string, string | number | boolean | null>) : null };
     } catch {
       return { ok: true, response: text };
     }
