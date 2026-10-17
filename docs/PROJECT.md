@@ -47,7 +47,7 @@ Skip onboarding if `users` already has a row where `web_user_id = auth.uid()`.
   - `reminder`: highlighted card with a bell icon (reminders, meeting alerts, "scheduled email sent" confirmations)
 
 ### 4. Sending a message
-Show the text immediately as a pending bubble plus a typing indicator, then call the n8n webhook:
+Show the text immediately as a pending bubble plus a typing indicator, then call the server function `sendToAgent` (src/lib/agent.functions.ts). It checks the login, reads the key from the N8N_API_KEY secret, and calls the n8n webhook:
 
 ```
 POST https://n8n.srv1037863.hstgr.cloud/webhook/agent
@@ -88,5 +88,5 @@ Model: Google Gemini. Memory: Postgres Chat Memory keyed by `users.id`. Timezone
 | Meetings (Calendar + Meet + alerts) | Done |
 | Email + Slack (now and scheduled) | Done |
 | n8n webhook for web chat | Done |
-| Web chat UI (Lovable) | In progress |
-| WhatsApp (Meta Cloud API) | Next |
+| Web chat UI (Lovable) | Done |
+| WhatsApp (Meta Cloud API) | On hold: needs Meta business verification |
