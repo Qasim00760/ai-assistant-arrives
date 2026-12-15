@@ -8,10 +8,10 @@ import { supabase } from "@/integrations/supabase/client";
 export const Route = createFileRoute("/onboarding")({
   head: () => ({
     meta: [
-      { title: "Welcome – AI Assistant" },
-      { name: "description", content: "Set up your AI Assistant profile with your name and WhatsApp number." },
-      { property: "og:title", content: "Welcome – AI Assistant" },
-      { property: "og:description", content: "Set up your AI Assistant profile." },
+      { title: "Set up your profile | AI Automation Agent" },
+      { name: "description", content: "Set up your AI Automation Agent profile with your name and WhatsApp number." },
+      { property: "og:title", content: "Set up your profile | AI Automation Agent" },
+      { property: "og:description", content: "Set up your AI Automation Agent profile." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -58,9 +58,9 @@ function OnboardingPage() {
           <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary text-primary-foreground">
             <MessageCircle className="h-6 w-6" />
           </div>
-          <h1 className="text-xl font-semibold text-card-foreground">Welcome!</h1>
+          <h1 className="text-xl font-semibold text-card-foreground">Set up your profile</h1>
           <p className="text-sm text-muted-foreground">
-            Tell us your name and WhatsApp number so your assistant can reach you anywhere.
+            Add your name and WhatsApp number. Your chat history is linked to this number.
           </p>
         </div>
 
@@ -82,7 +82,7 @@ function OnboardingPage() {
             className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground outline-none focus:border-ring"
           />
           <p className="text-xs text-muted-foreground">
-            Digits only, with country code — no "+" or leading "0".
+            Digits only, with country code. Leave out "+" and the leading "0".
           </p>
           <button
             type="submit"

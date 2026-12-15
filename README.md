@@ -1,22 +1,63 @@
 # AI Automation Agent
 
-A personal assistant you talk to in plain language. It manages todos, sets reminders, books Google Calendar meetings with Google Meet links, and sends emails and Slack messages. You type what you want, the way you would ask a colleague, and it does the work and confirms back.
+A personal assistant you talk to in plain language. It manages todos, sets reminders, books Google Calendar meetings with Google Meet links, and sends emails and Slack messages, all from one web chat backed by n8n workflows.
 
-> "Schedule a meeting with Ahmed tomorrow at 3 PM"
-> → creates the Google Calendar event, adds a Meet link, emails Ahmed the invitation, and replies with the time and link.
+## Live Demo
 
-**Live app:** https://kindly-ai-start.lovable.app/
+https://kindly-ai-start.lovable.app/
 
----
+## Tech Stack
 
-## What it can do
+| Part | Tool | Why |
+|---|---|---|
+| Automation and AI agent | n8n (self hosted on Hostinger) | All logic lives in visual workflows. Self hosting removes the monthly run limit, so the scheduler can check every minute. |
+| AI model | Google Gemini | Understands mixed English and Urdu messages and decides which tool to call. |
+| Database | Supabase (PostgreSQL) | Stores users, contacts, todos, reminders, meetings, scheduled messages and chat history. Also handles login and live updates. |
+| Web chat | React, TanStack Start, Tailwind CSS | Login, onboarding and chat screen. Built in Lovable and synced to this repository. |
+| Calendar and Meet | Google Calendar API | Creates, moves and cancels events with Meet links and sends invitations. |
+| Email | Gmail API | Sends emails from the connected Gmail account. |
+| Slack | Slack app (bot) | Posts to channels. |
+
+## Getting Started
+
+```sh
+git clone https://github.com/Qasim00760/ai-assistant-arrives.git
+cd ai-assistant-arrives
+npm install
+cp .env.example .env   # then fill in the values
+npm run dev
+```
+
+The chat needs the n8n side too:
+
+1. Run the SQL in `docs/schema.sql` in your Supabase project.
+2. In n8n, import `docs/n8n/Main Agent.json` and `docs/n8n/Scheduler.json`.
+3. Connect the n8n credentials: Supabase (Postgres), Google Gemini, Google Calendar, Gmail and Slack.
+4. Set the header auth key on the Main Agent webhook and put the same value in `N8N_API_KEY`.
+5. Set the webhook URL in `src/config.ts` to your n8n Main Agent webhook.
+
+## Environment Variables
+
+| Name | Where it is used | Value |
+|---|---|---|
+| `VITE_SUPABASE_URL` | Browser | Supabase project URL |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | Browser | Supabase publishable (anon) key |
+| `VITE_SUPABASE_PROJECT_ID` | Browser | Supabase project id |
+| `SUPABASE_URL` | Server functions | Same as `VITE_SUPABASE_URL` |
+| `SUPABASE_PUBLISHABLE_KEY` | Server functions | Same as `VITE_SUPABASE_PUBLISHABLE_KEY` |
+| `SUPABASE_PROJECT_ID` | Server functions | Same as `VITE_SUPABASE_PROJECT_ID` |
+| `N8N_API_KEY` | Server functions only | Key that the n8n webhook checks in the `x-api-key` header |
+
+See `.env.example`. The n8n key is a server secret and is never sent to the browser.
+
+## Features
 
 | Area | Example message | What happens |
 |---|---|---|
 | **Todos** | "Add todo: submit report by Friday 5 PM" | Saves the todo with its due time. It can also list, update and mark todos done. |
-| **Reminders** | "Remind me to call the client every Monday at 9 AM" | Creates a recurring reminder. At 9 AM each Monday it appears in the chat. One-time reminders work the same way. |
+| **Reminders** | "Remind me to call the client every Monday at 9 AM" | Creates a recurring reminder. At 9 AM each Monday it appears in the chat. One time reminders work the same way. |
 | **Meetings** | "Schedule a meeting with Ahmed tomorrow at 3 PM" | Creates the event on Google Calendar with a Google Meet link and sends Ahmed the invitation. |
-| **Follow-ups** | "Move it to 4 PM instead" | Understands "it" from the conversation and moves the same meeting. Attendees get an update email. |
+| **Follow ups** | "Move it to 4 PM instead" | Understands "it" from the conversation and moves the same meeting. Attendees get an update email. |
 | **Meeting alerts** | (automatic) | 15 minutes before a meeting, an alert with the Meet link appears in the chat, on top of Google Calendar's own notifications. |
 | **Email** | "Send Ahmed an email tomorrow at 10 AM saying the report is ready" | Writes the email and sends it at 10 AM the next day through Gmail. |
 | **Slack** | "Send this to the development channel: deployment done" | Posts the message to #development. Can also be scheduled for later. |
@@ -62,22 +103,8 @@ It also looks up people by name. "Ahmed" is matched to his email from the user's
 4. If something is missing, it asks.
 5. It runs the action through the right tool.
 6. It confirms what it did, in the same chat.
-7. It remembers the conversation, so follow-ups like "move it to 4 PM" work.
+7. It remembers the conversation, so follow ups like "move it to 4 PM" work.
 8. A separate scheduled workflow delivers reminders, meeting alerts and scheduled messages when they fall due. New items appear in the chat instantly, without refreshing.
-
----
-
-## Technology
-
-| Part | Tool | Why |
-|---|---|---|
-| Automation and AI agent | **n8n** (self-hosted on Hostinger) | All logic in visual workflows. Self-hosting means no limit on how many runs per month, so the scheduler can check every minute. |
-| AI model | **Google Gemini** | Understands mixed English / Urdu messages and decides which tool to call. |
-| Database | **Supabase** (PostgreSQL) | Stores users, contacts, todos, reminders, meetings, scheduled messages and chat history. Also handles login and live updates. |
-| Web chat | **Lovable** (React) | Login, chat screen, live reminders. Code is synced to this GitHub repository. |
-| Calendar and Meet | **Google Calendar API** | Creates, moves and cancels events with Meet links and sends invitations. |
-| Email | **Gmail API** | Sends emails from the user's Gmail. |
-| Slack | **Slack app (bot)** | Posts to channels. |
 
 ---
 
@@ -87,32 +114,32 @@ It also looks up people by name. "Ahmed" is matched to his email from the user's
 
 **Nothing is sent "now" when the user asked for "later".** Future emails and Slack messages are queued and sent by the scheduler at the requested time, then confirmed in the chat.
 
-**Secrets stay on the server.** The key that protects the n8n workflow is stored as a server-side secret. The browser never sees it, and it is not in this repository. The server also checks that the user is logged in and uses the logged-in identity, so one user cannot read or act as another.
+**Secrets stay on the server.** The key that protects the n8n workflow is stored as a server side secret. The browser never sees it, and it is not in this repository. The server also checks that the user is logged in and uses the logged in identity, so one user cannot read or act as another.
 
-**Each user sees only their own data.** Database row-level security restricts every web user to their own messages.
+**Each user sees only their own data.** Database row level security restricts every web user to their own messages.
 
 **Recurring reminders reschedule themselves.** After a daily, weekly or weekday reminder fires, its next time is calculated automatically.
 
 ---
 
-## Brief vs. delivered
+## Brief vs delivered
 
 | Requirement from the project brief | Status |
 |---|---|
-| Natural-language control from a web chat | ✅ Done |
-| Todos: create, update, complete, list | ✅ Done |
-| One-time and recurring reminders, delivered when due | ✅ Done |
-| Google Calendar events: create, reschedule, cancel | ✅ Done |
-| Automatic Google Meet link in every meeting | ✅ Done |
-| Invitations to every participant | ✅ Done |
-| Reminder to the user before a meeting | ✅ Done |
-| Send email on instruction (now or at a set time) | ✅ Done |
-| Post to Slack channels on instruction | ✅ Done |
-| Ask for missing details instead of guessing | ✅ Done |
-| Understand follow-ups from conversation context | ✅ Done |
-| Confirmation for every action | ✅ Done |
-| History tied to the user, not the channel | ✅ Done |
-| WhatsApp channel (Meta Cloud API) | ⏸️ On hold, see below |
+| Natural language control from a web chat | Done |
+| Todos: create, update, complete, list | Done |
+| One time and recurring reminders, delivered when due | Done |
+| Google Calendar events: create, reschedule, cancel | Done |
+| Automatic Google Meet link in every meeting | Done |
+| Invitations to every participant | Done |
+| Reminder to the user before a meeting | Done |
+| Send email on instruction (now or at a set time) | Done |
+| Post to Slack channels on instruction | Done |
+| Ask for missing details instead of guessing | Done |
+| Understand follow ups from conversation context | Done |
+| Confirmation for every action | Done |
+| History tied to the user, not the channel | Done |
+| WhatsApp channel (Meta Cloud API) | On hold, see below |
 
 ---
 
@@ -123,19 +150,19 @@ It also looks up people by name. "Ahmed" is matched to his email from the user's
 **Known limits**
 - Google shows an "unverified app" warning when connecting a Google account. This is normal for internal tools and only matters if more than 100 people sign in with Google; Google's app verification removes it.
 - One timezone (Asia/Karachi) is used for all users.
-- Contacts (for name → email lookup) are currently added in the database directly.
+- Contacts (for name to email lookup) are currently added in the database directly.
 
 ---
 
-## Suggested demo (5 minutes)
+## Demo script (5 minutes)
 
 1. Log in to the web chat.
 2. `Remind me to call the client every Monday at 9 AM`
-3. `Schedule a meeting with Ahmed` → the assistant asks for the time → `Tomorrow at 3 PM`
+3. `Schedule a meeting with Ahmed`, the assistant asks for the time, then `Tomorrow at 3 PM`
 4. Open Google Calendar: the event is there with a Meet link, and Ahmed has the invitation.
-5. `Move it to 4 PM instead` → the same event moves.
-6. `Send Ahmed an email in 2 minutes saying the report is ready` → two minutes later the email arrives and a confirmation appears in the chat.
-7. `Send this to the development channel: deployment done` → message appears in Slack.
+5. `Move it to 4 PM instead`: the same event moves.
+6. `Send Ahmed an email in 2 minutes saying the report is ready`: two minutes later the email arrives and a confirmation appears in the chat.
+7. `Send this to the development channel: deployment done`: the message appears in Slack.
 8. `Show my todos`
 
 ---
@@ -148,11 +175,4 @@ It also looks up people by name. "Ahmed" is matched to his email from the user's
 | `docs/PROJECT.md` | Technical reference: architecture, webhook format, tool list |
 | `docs/schema.sql` | Database tables, access rules and helper function |
 | `docs/n8n/` | Exports of the two n8n workflows (no secrets inside) |
-
-### Running the web app locally
-This project is also editable in [Lovable](https://lovable.dev/projects/6eb364f1-f8ab-4169-a932-1587b1348b29); changes there are committed to this repository.
-
-```sh
-npm install
-npm run dev
-```
+| `.env.example` | Environment variable names, no values |

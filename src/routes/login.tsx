@@ -9,10 +9,10 @@ import { useAuth } from "@/hooks/use-auth";
 export const Route = createFileRoute("/login")({
   head: () => ({
     meta: [
-      { title: "Sign in – AI Assistant" },
-      { name: "description", content: "Sign in to your AI Assistant to manage todos, reminders, meetings, emails and Slack messages from one chat." },
-      { property: "og:title", content: "Sign in – AI Assistant" },
-      { property: "og:description", content: "Sign in to your AI Assistant." },
+      { title: "Sign in | AI Automation Agent" },
+      { name: "description", content: "Sign in to the AI Automation Agent to manage todos, reminders, meetings, emails and Slack messages from one chat." },
+      { property: "og:title", content: "Sign in | AI Automation Agent" },
+      { property: "og:description", content: "Sign in to the AI Automation Agent." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -61,7 +61,7 @@ function LoginPage() {
           <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary text-primary-foreground">
             <Bot className="h-6 w-6" />
           </div>
-          <h1 className="text-xl font-semibold text-card-foreground">AI Assistant</h1>
+          <h1 className="text-xl font-semibold text-card-foreground">AI Automation Agent</h1>
           <p className="text-sm text-muted-foreground">
             {mode === "signin" ? "Sign in to continue" : "Create your account"}
           </p>

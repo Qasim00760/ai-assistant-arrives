@@ -79,14 +79,13 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "AI Assistant" },
-      { name: "description", content: "AI Assistant – coming soon." },
-      { name: "author", content: "Lovable" },
-      { property: "og:title", content: "AI Assistant" },
-      { property: "og:description", content: "AI Assistant – coming soon." },
+      { title: "AI Automation Agent" },
+      { name: "description", content: "Manage todos, reminders, Google Calendar meetings, emails and Slack messages from one chat." },
+      { name: "author", content: "Muhammad Qasim" },
+      { property: "og:title", content: "AI Automation Agent" },
+      { property: "og:description", content: "Manage todos, reminders, meetings, emails and Slack messages from one chat." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:site", content: "@Lovable" },
     ],
     links: [
       {

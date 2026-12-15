@@ -1,5 +1,7 @@
 {
-  "name": "tanstack_start_ts",
+  "name": "ai-automation-agent",
+  "version": "1.0.0",
+  "description": "Chat assistant that manages todos, reminders, Google Calendar meetings, emails and Slack messages through n8n workflows.",
   "private": true,
   "sideEffects": false,
   "type": "module",

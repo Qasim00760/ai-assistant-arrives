@@ -12,14 +12,14 @@ import { sendToAgent } from "@/lib/agent.functions";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "AI Assistant – Chat" },
+      { title: "Chat | AI Automation Agent" },
       {
         name: "description",
         content:
           "Chat with your AI assistant to manage todos, reminders, meetings, emails and Slack messages.",
       },
-      { property: "og:title", content: "AI Assistant – Chat" },
-      { property: "og:description", content: "Chat with your AI assistant." },
+      { property: "og:title", content: "Chat | AI Automation Agent" },
+      { property: "og:description", content: "Manage todos, reminders, meetings, emails and Slack messages from one chat." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -182,7 +182,7 @@ function ChatPage() {
           <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
             <Bot className="h-4 w-4" />
           </div>
-          <h1 className="text-sm font-semibold text-foreground">AI Assistant</h1>
+          <h1 className="text-sm font-semibold text-foreground">AI Automation Agent</h1>
         </div>
         <button
           onClick={signOut}
@@ -197,9 +197,9 @@ function ChatPage() {
         <div className="mx-auto flex max-w-2xl flex-col gap-3">
           {messages.length === 0 && pending.length === 0 && (
             <div className="py-16 text-center">
-              <p className="text-lg font-medium text-foreground">Hi! How can I help?</p>
+              <p className="text-lg font-medium text-foreground">What do you need done?</p>
               <p className="mt-1 text-sm text-muted-foreground">
-                Ask me to manage todos, reminders, meetings, emails or Slack messages.
+                Try "Schedule a meeting with Ahmed tomorrow at 3 PM" or "Remind me to call the client every Monday at 9 AM".
               </p>
             </div>
           )}
