@@ -22,6 +22,7 @@ export type Database = {
           slack_user: string | null
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           email?: string | null
           id?: number
@@ -46,6 +47,25 @@ export type Database = {
           },
         ]
       }
+      conversations: {
+        Row: {
+          id: number
+          message: NonNullable<Json>
+          session_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: number
+          message: NonNullable<Json>
+          session_id: string
+        }
+        Update: {
+          id?: number
+          message?: NonNullable<Json>
+          session_id?: string
+        }
+        Relationships: []
+      }
       meetings: {
         Row: {
           alert_sent: boolean | null
@@ -57,6 +77,7 @@ export type Database = {
           title: string | null
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           alert_sent?: boolean | null
           google_event_id?: string | null
@@ -96,6 +117,7 @@ export type Database = {
           role: string | null
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           channel?: string | null
           content?: string | null
@@ -125,17 +147,18 @@ export type Database = {
       n8n_chat_histories: {
         Row: {
           id: number
-          message: Json
+          message: NonNullable<Json>
           session_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: number
-          message: Json
+          message: NonNullable<Json>
           session_id: string
         }
         Update: {
           id?: number
-          message?: Json
+          message?: NonNullable<Json>
           session_id?: string
         }
         Relationships: []
@@ -150,6 +173,7 @@ export type Database = {
           status: string | null
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           channel?: string | null
           id?: number
@@ -187,6 +211,7 @@ export type Database = {
           status: string | null
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           action_type?: string | null
           id?: number
@@ -222,6 +247,7 @@ export type Database = {
           title: string | null
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           due_at?: string | null
@@ -257,6 +283,7 @@ export type Database = {
           web_user_id: string | null
           whatsapp_phone: string | null
         }
+        ComputedFields: never
         Insert: {
           email?: string | null
           id?: string
