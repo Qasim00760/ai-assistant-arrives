@@ -24,7 +24,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "with fired as (\n  update reminders set\n    status = case when recurrence is null then 'sent' else 'active' end,\n    next_run_at = case recurrence\n      when 'daily'    then next_run_at + interval '1 day'\n      when 'weekly'   then next_run_at + interval '7 days'\n      when 'weekdays' then next_run_at + (case extract(isodow from next_run_at at time zone 'Asia/Karachi')\n                                            when 5 then 3 when 6 then 2 else 1 end) * interval '1 day'\n      else next_run_at end\n  where status = 'active' and next_run_at <= now()\n  returning id, user_id, message, channel\n)\ninsert into messages (user_id, role, content, channel)\nselect user_id, 'reminder', '⏰ Reminder: ' || message, channel from fired\nreturning *;\n",
+        "query": "with fired as (\n  update reminders set\n    status = case when recurrence is null then 'sent' else 'active' end,\n    next_run_at = case recurrence\n      when 'daily'    then next_run_at + interval '1 day'\n      when 'weekly'   then next_run_at + interval '7 days'\n      when 'weekdays' then next_run_at + (case extract(isodow from next_run_at at time zone 'Asia/Karachi')\n                                            when 5 then 3 when 6 then 2 else 1 end) * interval '1 day'\n      else next_run_at end\n  where status = 'active' and next_run_at <= now()\n  returning id, user_id, message, channel\n)\ninsert into messages (user_id, role, content, channel)\nselect user_id, 'reminder', 'Reminder: ' || message, channel from fired\nreturning *;\n",
         "options": {}
       },
       "type": "n8n-nodes-base.postgres",
@@ -45,7 +45,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "with due as (\n  update meetings set alert_sent = true\n  where status = 'scheduled' and alert_sent = false\n    and start_at between now() and now() + interval '15 minutes'\n  returning user_id, title, start_at, meet_link\n)\ninsert into messages (user_id, role, content, channel)\nselect user_id, 'reminder',\n  '📅 Meeting \"' || title || '\" starts at ' ||\n  to_char(start_at at time zone 'Asia/Karachi', 'HH12:MI AM') ||\n  coalesce(' — ' || meet_link, ''),\n  'web'\nfrom due\nreturning *;\n",
+        "query": "with due as (\n  update meetings set alert_sent = true\n  where status = 'scheduled' and alert_sent = false\n    and start_at between now() and now() + interval '15 minutes'\n  returning user_id, title, start_at, meet_link\n)\ninsert into messages (user_id, role, content, channel)\nselect user_id, 'reminder',\n  'Meeting \"' || title || '\" starts at ' ||\n  to_char(start_at at time zone 'Asia/Karachi', 'HH12:MI AM') ||\n  coalesce('. Join: ' || meet_link, ''),\n  'web'\nfrom due\nreturning *;\n",
         "options": {}
       },
       "type": "n8n-nodes-base.postgres",

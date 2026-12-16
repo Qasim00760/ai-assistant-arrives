@@ -50,6 +50,16 @@ The chat needs the n8n side too:
 
 See `.env.example`. The n8n key is a server secret and is never sent to the browser.
 
+## Screenshots
+
+Chat: the assistant books a Google Calendar meeting with a Meet link, emails the attendee, then cancels the meeting on a follow up message. Email addresses and the Meet link are blurred.
+
+![Chat](docs/screenshots/chat.png)
+
+Sign in page:
+
+![Sign in](docs/screenshots/sign-in.png)
+
 ## Features
 
 | Area | Example message | What happens |
